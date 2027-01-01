@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "realtime-video-sdk"
+version = "0.1.0"
+description = "Low-latency RTSP frame capture SDK backed by an FFmpeg rawvideo pipe."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+snapshot = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+]
+demo = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    "ultralytics>=8.3",
+    "openvino>=2024.0",
+]
+
+[project.scripts]
+realtime-video-sdk = "realtime_video_sdk.cli:main"
+yolo-realtime-demo = "realtime_video_sdk.yolo_demo:main"
+
+[tool.setuptools.packages.find]
+include = ["realtime_video_sdk*"]
+
