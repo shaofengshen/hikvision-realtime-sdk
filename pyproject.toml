@@ -20,11 +20,13 @@ demo = [
     "opencv-python>=4.8",
     "ultralytics>=8.3",
     "openvino>=2024.0",
+    "imageio-ffmpeg>=0.6",
 ]
 
 [project.scripts]
 realtime-video-sdk = "realtime_video_sdk.cli:main"
 yolo-realtime-demo = "realtime_video_sdk.yolo_demo:main"
+hikvision-yolo-live = "realtime_video_sdk.live_cli:main"
 
 [tool.setuptools.packages.find]
 include = ["realtime_video_sdk*"]

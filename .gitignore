@@ -13,3 +13,7 @@ work/
 *.p12
 *.pfx
 
+# Local YOLO model files and OpenVINO exports
+/yolo11s.pt
+/yolo11s_openvino_model/
+
