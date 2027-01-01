@@ -4,6 +4,14 @@
 
 运行时零第三方依赖，支持 Windows 与 Linux，Python 版本要求 `>=3.10`。快照输出是可选能力，需要 `numpy` 与 `opencv-python`。
 
+## 工作流程
+
+![海康实时视频采集 SDK 工作流程图](docs/hikvision-sdk-workflow.svg)
+
+图中绿色为正常采集主链路，红色为故障分支，灰色为退避后的重试返回。调用方初始化 SDK 并启动 `CameraSession` 后台线程；后台线程启动独立的 FFmpeg 子进程，通过 RTSP 拉流、解码、缩放并输出 `rawvideo`；`FrameReader` 读满一帧后封装为 `Frame`，写入容量为 1 的最新帧槽；识别线程调用 `get_latest_frame()` 取走最新帧并推理。
+
+推理较慢时，新帧会覆盖槽中尚未取走的旧帧，不会排队积压；已经取走的 `Frame` 使用独立、不可变的像素副本。FFmpeg 启动失败、认证失败、流路径错误或不支持的编码等永久错误直接进入 `FAILED`；连接超时、运行中无数据、管道错误或进程异常退出会按退避策略重连，重试次数用尽后同样进入 `FAILED`。
+
 ## 已实现能力
 
 - `CameraConfig` / `RtspUriBuilder`：默认海康端口、通道、主/子码流路径，允许覆盖路径；用户名和密码按 URI userinfo 规则编码；日志使用固定掩码。
