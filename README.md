@@ -15,6 +15,7 @@ apps/                 基于 SDK 公共 API 开发的功能入口
   live_cli.py         单路海康 RTSP YOLO 启动入口
   multi_camera_yolo.py 多路 ISAPI + YOLO 实时识别入口
   entrance_counter.py 入口人员/车辆计数应用
+  camera_batch_web.py 按需批量检测的本地网页控制台
 examples/             直接调用 SDK 的最小示例
 tests/                SDK 与应用的单元测试
 ```
@@ -30,8 +31,10 @@ tests/                SDK 与应用的单元测试
 | `apps/multi_camera_yolo.py` | `hikvision-yolo-multi` | `demo` 或 `isapi` | 多路 ISAPI 抓帧 + 共享 YOLO 模型识别 |
 | `apps/entrance_counter.py` | `hikvision-entrance-count` | `demo` | 入口人员/车辆通行计数 |
 | `apps/camera_batch_yolo.py` | `hikvision-camera-batch-yolo` | `demo` | 读取独立设置文件、按需批量抓图并统计画面人数 |
+| `apps/camera_batch_web.py` | `hikvision-camera-web` | `demo` | 在本地网页点击检测并展示本次有人的标注图 |
 
 按需读取摄像头设置文件、批量抓图并运行 YOLO 的完整用法见 [docs/camera-batch-yolo.md](docs/camera-batch-yolo.md)。
+本地网页巡检控制台的用法见 [docs/camera-batch-web.md](docs/camera-batch-web.md)。
 
 ## 工作流程
 

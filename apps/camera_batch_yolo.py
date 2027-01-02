@@ -12,13 +12,14 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Callable, Sequence
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG_FILE = REPO_ROOT / "camera-settings.json"
 DEFAULT_OUTPUT_ROOT = REPO_ROOT / "work" / "camera-batch-yolo"
 LOW_CONFIDENCE_REVIEW = 0.45
+ProgressCallback = Callable[[dict[str, Any]], None]
 
 
 _CONFIG_FIELDS = {"ip", "name", "username", "password", "enabled"}
@@ -93,6 +94,18 @@ class CaptureSettings:
 
 def _now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _notify_progress(
+    progress: ProgressCallback | None, event: dict[str, Any]
+) -> None:
+    if progress is None:
+        return
+    try:
+        progress(dict(event))
+    except Exception:
+        # Progress reporting must never interrupt a camera batch.
+        pass
 
 
 def parse_image_size(value: str) -> tuple[int, int]:
@@ -569,7 +582,11 @@ def capture_camera_best(
 
 
 def capture_all(
-    cameras: Sequence[CameraRecord], settings: CaptureSettings, *, workers: int
+    cameras: Sequence[CameraRecord],
+    settings: CaptureSettings,
+    *,
+    workers: int,
+    progress: ProgressCallback | None = None,
 ) -> list[CameraOutcome]:
     mode_label = {
         "auto": "RTSP 主码流优先，失败时回退 ISAPI",
@@ -579,6 +596,16 @@ def capture_all(
     print(
         f"开始抓取 {len(cameras)} 台摄像头，并发数 {workers}，模式：{mode_label} ...",
         flush=True,
+    )
+    _notify_progress(
+        progress,
+        {
+            "phase": "capturing",
+            "completed": 0,
+            "total": len(cameras),
+            "capture_success": 0,
+            "capture_failed": 0,
+        },
     )
     outcomes: dict[int, CameraOutcome] = {}
     sdk = None
@@ -605,6 +632,20 @@ def capture_all(
                     outcome.capture_status = "failed"
                     outcome.error = _safe_error(exc, camera.password)
                 outcomes[camera.index] = outcome
+                captured_count = sum(
+                    item.capture_status == "captured"
+                    for item in outcomes.values()
+                )
+                _notify_progress(
+                    progress,
+                    {
+                        "phase": "capturing",
+                        "completed": completed,
+                        "total": len(cameras),
+                        "capture_success": captured_count,
+                        "capture_failed": completed - captured_count,
+                    },
+                )
                 if (
                     completed == len(cameras)
                     or completed % 10 == 0
@@ -669,6 +710,101 @@ def resolve_device(requested: str, model_path: Path) -> str:
     except ImportError:
         pass
     return "cpu"
+
+
+@dataclass(frozen=True, slots=True)
+class YoloDetectorConfig:
+    model_path: Path
+    device: str
+    imgsz: tuple[int, int]
+    confidence: float
+    iou: float
+    max_det: int
+    class_id: int
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "model_path", self.model_path.expanduser().resolve())
+
+
+class YoloDetector:
+    def __init__(self, config: YoloDetectorConfig) -> None:
+        try:
+            import numpy
+            from ultralytics import YOLO
+        except ImportError as exc:
+            raise RuntimeError(
+                "YOLO 依赖缺失，请安装项目的 demo 依赖"
+            ) from exc
+
+        self.config = config
+        self.device = resolve_device(config.device, config.model_path)
+        print(
+            f"加载 YOLO 模型：{config.model_path}（设备：{self.device}，"
+            f"输入：{format_image_size(config.imgsz)}）",
+            flush=True,
+        )
+        self.model = YOLO(str(config.model_path), task="detect")
+
+        # Warm up with a blank frame so the first real image has stable latency.
+        input_height, input_width = config.imgsz
+        blank = numpy.zeros((input_height, input_width, 3), dtype=numpy.uint8)
+        self.model.predict(
+            source=blank,
+            imgsz=config.imgsz,
+            conf=config.confidence,
+            iou=config.iou,
+            max_det=config.max_det,
+            classes=[config.class_id],
+            device=self.device,
+            verbose=False,
+        )
+
+    def predict(self, image_path: Path) -> list[dict[str, Any]]:
+        results = self.model.predict(
+            source=str(image_path),
+            imgsz=self.config.imgsz,
+            conf=self.config.confidence,
+            iou=self.config.iou,
+            max_det=self.config.max_det,
+            classes=[self.config.class_id],
+            device=self.device,
+            verbose=False,
+        )
+        if not results:
+            raise RuntimeError("YOLO 没有返回识别结果")
+        result = results[0]
+        boxes = result.boxes
+        if boxes is None or not len(boxes):
+            return []
+
+        xyxy = boxes.xyxy.detach().cpu().numpy().tolist()
+        scores = boxes.conf.detach().cpu().numpy().tolist()
+        classes = boxes.cls.detach().cpu().numpy().astype(int).tolist()
+        names = result.names
+        filtered_boxes = suppress_overlapping_boxes(
+            xyxy, scores, classes, self.config.iou
+        )
+        return [
+            {
+                "class_id": int(detected_class),
+                "name": str(names.get(detected_class, detected_class)),
+                "confidence": round(float(score), 4),
+                "bbox": [round(float(value), 1) for value in box],
+            }
+            for box, score, detected_class in filtered_boxes
+        ]
+
+
+class YoloDetectorCache:
+    """Keep one warmed model for repeated on-demand runs in one server."""
+
+    def __init__(self) -> None:
+        self._detector: YoloDetector | None = None
+
+    def get_or_create(self, config: YoloDetectorConfig) -> YoloDetector:
+        if self._detector is None or self._detector.config != config:
+            self._detector = YoloDetector(config)
+        return self._detector
 
 
 def _draw_count_badge(cv2: Any, annotated: Any, count: int) -> Any:
@@ -806,39 +942,52 @@ def run_yolo_inference(
     run_dir: Path,
     save_annotated: bool,
     jpeg_quality: int,
+    detector_cache: YoloDetectorCache | None = None,
+    progress: ProgressCallback | None = None,
 ) -> str:
     captured = [item for item in outcomes if item.capture_status == "captured"]
     if not captured:
+        _notify_progress(
+            progress,
+            {
+                "phase": "inferencing",
+                "completed": 0,
+                "total": 0,
+                "cameras_with_people": 0,
+                "total_visible_people": 0,
+            },
+        )
         return "未加载模型（没有抓图成功）"
     try:
         import cv2
-        import numpy
-        from ultralytics import YOLO
     except ImportError as exc:
-        raise RuntimeError("YOLO 依赖缺失，请安装项目的 demo 依赖") from exc
+        raise RuntimeError("OpenCV 依赖缺失，请安装项目的 demo 依赖") from exc
 
-    resolved_model = model_path.expanduser().resolve()
-    resolved_device = resolve_device(device, resolved_model)
-    print(
-        f"加载 YOLO 模型：{resolved_model}（设备：{resolved_device}，"
-        f"输入：{format_image_size(imgsz)}）",
-        flush=True,
-    )
-    model = YOLO(str(resolved_model), task="detect")
-
-    # 完成一次空白帧预热，使首张图的耗时更接近实际运行开销。
-    input_height, input_width = imgsz
-    blank = numpy.zeros((input_height, input_width, 3), dtype=numpy.uint8)
-    model.predict(
-        source=blank,
+    detector_config = YoloDetectorConfig(
+        model_path=model_path,
+        device=device,
         imgsz=imgsz,
-        conf=confidence,
+        confidence=confidence,
         iou=iou,
         max_det=max_det,
-        classes=[class_id],
-        device=resolved_device,
-        verbose=False,
+        class_id=class_id,
     )
+    _notify_progress(
+        progress,
+        {
+            "phase": "inferencing",
+            "completed": 0,
+            "total": len(captured),
+            "cameras_with_people": 0,
+            "total_visible_people": 0,
+        },
+    )
+    detector = (
+        detector_cache.get_or_create(detector_config)
+        if detector_cache is not None
+        else YoloDetector(detector_config)
+    )
+    resolved_device = detector.device
 
     snapshots_dir = run_dir / "snapshots"
     annotated_dir = run_dir / "annotated"
@@ -846,41 +995,10 @@ def run_yolo_inference(
         image_path = snapshots_dir / str(outcome.snapshot_path)
         started = time.perf_counter()
         try:
-            results = model.predict(
-                source=str(image_path),
-                imgsz=imgsz,
-                conf=confidence,
-                iou=iou,
-                max_det=max_det,
-                classes=[class_id],
-                device=resolved_device,
-                verbose=False,
-            )
+            detections = detector.predict(image_path)
             outcome.inference_ms = round(
                 (time.perf_counter() - started) * 1000.0, 1
             )
-            if not results:
-                raise RuntimeError("YOLO 没有返回识别结果")
-            result = results[0]
-            boxes = result.boxes
-            detections: list[dict[str, Any]] = []
-            if boxes is not None and len(boxes):
-                xyxy = boxes.xyxy.detach().cpu().numpy().tolist()
-                scores = boxes.conf.detach().cpu().numpy().tolist()
-                classes = boxes.cls.detach().cpu().numpy().astype(int).tolist()
-                names = result.names
-                filtered_boxes = suppress_overlapping_boxes(
-                    xyxy, scores, classes, iou
-                )
-                for box, score, detected_class in filtered_boxes:
-                    detections.append(
-                        {
-                            "class_id": int(detected_class),
-                            "name": str(names.get(detected_class, detected_class)),
-                            "confidence": round(float(score), 4),
-                            "bbox": [round(float(value), 1) for value in box],
-                        }
-                    )
             count = len(detections)
             outcome.people_count = count
             outcome.detections = detections
@@ -911,6 +1029,25 @@ def run_yolo_inference(
             outcome.inference_status = "failed"
             outcome.error = f"YOLO 识别失败：{_safe_error(exc, '')}"
 
+        completed_outcomes = captured[:index]
+        _notify_progress(
+            progress,
+            {
+                "phase": "inferencing",
+                "completed": index,
+                "total": len(captured),
+                "cameras_with_people": sum(
+                    item.inference_status == "completed"
+                    and (item.people_count or 0) > 0
+                    for item in completed_outcomes
+                ),
+                "total_visible_people": sum(
+                    item.people_count or 0
+                    for item in completed_outcomes
+                    if item.inference_status == "completed"
+                ),
+            },
+        )
         if (
             index == len(captured)
             or index % 20 == 0
@@ -1352,7 +1489,12 @@ def _run_directory(output_root: Path) -> Path:
 
 
 def run_batch(
-    args: argparse.Namespace, *, collected_passwords: list[str] | None = None
+    args: argparse.Namespace,
+    *,
+    collected_passwords: list[str] | None = None,
+    run_directory: Path | None = None,
+    detector_cache: YoloDetectorCache | None = None,
+    progress: ProgressCallback | None = None,
 ) -> Path:
     started_at = _now_iso()
     started = time.perf_counter()
@@ -1369,7 +1511,11 @@ def run_batch(
         raise RuntimeError("没有符合 --only-ip 或 --limit 条件的已启用摄像头")
 
     model_path = (args.model or resolve_default_model()).expanduser()
-    run_dir = _run_directory(args.output_root)
+    if run_directory is None:
+        run_dir = _run_directory(args.output_root)
+    else:
+        run_dir = run_directory.expanduser().resolve()
+        run_dir.mkdir(parents=True, exist_ok=True)
     snapshots_dir = run_dir / "snapshots"
     snapshots_dir.mkdir()
     print(
@@ -1391,7 +1537,12 @@ def run_batch(
         jpeg_quality=args.jpeg_quality,
     )
     capture_started = time.perf_counter()
-    outcomes = capture_all(inventory.cameras, capture_settings, workers=args.workers)
+    outcomes = capture_all(
+        inventory.cameras,
+        capture_settings,
+        workers=args.workers,
+        progress=progress,
+    )
     capture_elapsed = round(time.perf_counter() - capture_started, 2)
     inference_started = time.perf_counter()
     device_used = run_yolo_inference(
@@ -1406,10 +1557,20 @@ def run_batch(
         run_dir=run_dir,
         save_annotated=not args.no_annotated,
         jpeg_quality=args.jpeg_quality,
+        detector_cache=detector_cache,
+        progress=progress,
     )
     inference_elapsed = round(time.perf_counter() - inference_started, 2)
     finished_at = _now_iso()
     summary = summarize(outcomes)
+    _notify_progress(
+        progress,
+        {
+            "phase": "reporting",
+            "completed": len(outcomes),
+            "total": len(outcomes),
+        },
+    )
     metadata = {
         "started_at": started_at,
         "finished_at": finished_at,
