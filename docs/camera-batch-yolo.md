@@ -45,8 +45,6 @@
 uv run --extra demo hikvision-camera-batch-yolo
 ```
 
-也可以继续使用 `hikvision-camera-batch-yolo.cmd`，它等价于上面的 `uv run` 命令。
-
 常用参数：
 
 ```powershell

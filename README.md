@@ -120,16 +120,10 @@ uv run --extra demo yolo-realtime-demo `
 
 ## 一条命令开启实时检测
 
-当前环境准备好依赖和模型后，根目录包装脚本只需要 IP、用户名和密码即可启动实时检测：
+通过 `uv run` 启动实时检测：
 
 ```powershell
-.\hikvision-yolo-live.cmd 192.0.2.10 admin '<camera-password>'
-```
-
-已激活项目虚拟环境时，也可以直接运行控制台入口：
-
-```powershell
-hikvision-yolo-live 192.0.2.10 admin '<camera-password>'
+uv run --extra demo hikvision-yolo-live 192.0.2.10 admin '<camera-password>'
 ```
 
 默认使用 `yolo11s_openvino_model`、`640x640`、副码流和 OpenVINO 集成 GPU（`xpu`）；没有可用 OpenVINO GPU 时自动回退 CPU。FFmpeg 会优先从 `PATH` 查找，其次使用 `imageio-ffmpeg` 自带的二进制。
@@ -137,8 +131,8 @@ hikvision-yolo-live 192.0.2.10 admin '<camera-password>'
 命令行密码会出现在 shell 历史和进程参数中。需要更安全的输入方式时，省略密码，通过隐藏提示、`CAMERA_PASSWORD` 或标准输入传入：
 
 ```powershell
-hikvision-yolo-live 192.0.2.10 admin
-'<camera-password>' | hikvision-yolo-live 192.0.2.10 admin --password-stdin
+uv run --extra demo hikvision-yolo-live 192.0.2.10 admin
+'<camera-password>' | uv run --extra demo hikvision-yolo-live 192.0.2.10 admin --password-stdin
 ```
 
 窗口运行时按 `q` 或 `Esc` 退出、按 `p`/空格暂停、按 `s` 保存截图。可用 `--help` 查看端口、通道、模型、设备、输入尺寸和 `--no-display` 等可选参数。
@@ -149,7 +143,7 @@ hikvision-yolo-live 192.0.2.10 admin
 
 ```powershell
 $env:CAMERA_PASSWORD = '<camera-password>'
-.\hikvision-yolo-multi.cmd 192.0.2.100 192.0.2.101 `
+uv run --extra demo hikvision-yolo-multi 192.0.2.100 192.0.2.101 `
   --stream sub --poll-fps 12 --snapshot-dir work\yolo-multi
 ```
 
