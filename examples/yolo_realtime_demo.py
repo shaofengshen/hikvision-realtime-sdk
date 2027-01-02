@@ -1,4 +1,4 @@
-from realtime_video_sdk.yolo_demo import main
+from apps.yolo_demo import main
 
 
 if __name__ == "__main__":

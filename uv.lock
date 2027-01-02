@@ -1890,8 +1890,16 @@ demo = [
     { name = "opencv-python" },
     { name = "openvino", version = "2026.4.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "openvino", version = "2026.5.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "requests" },
     { name = "ultralytics", version = "8.4.123", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11' and sys_platform == 'darwin'" },
     { name = "ultralytics", version = "8.4.271", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11' or sys_platform != 'darwin'" },
+]
+isapi = [
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "opencv-python" },
+    { name = "requests" },
 ]
 snapshot = [
     { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -1904,13 +1912,17 @@ snapshot = [
 requires-dist = [
     { name = "imageio-ffmpeg", marker = "extra == 'demo'", specifier = ">=0.6" },
     { name = "numpy", marker = "extra == 'demo'", specifier = ">=1.24" },
+    { name = "numpy", marker = "extra == 'isapi'", specifier = ">=1.24" },
     { name = "numpy", marker = "extra == 'snapshot'", specifier = ">=1.24" },
     { name = "opencv-python", marker = "extra == 'demo'", specifier = ">=4.8" },
+    { name = "opencv-python", marker = "extra == 'isapi'", specifier = ">=4.8" },
     { name = "opencv-python", marker = "extra == 'snapshot'", specifier = ">=4.8" },
     { name = "openvino", marker = "extra == 'demo'", specifier = ">=2024.0" },
+    { name = "requests", marker = "extra == 'demo'", specifier = ">=2.31" },
+    { name = "requests", marker = "extra == 'isapi'", specifier = ">=2.31" },
     { name = "ultralytics", marker = "extra == 'demo'", specifier = ">=8.3" },
 ]
-provides-extras = ["snapshot", "demo"]
+provides-extras = ["snapshot", "isapi", "demo"]
 
 [[package]]
 name = "requests"

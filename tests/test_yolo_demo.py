@@ -5,7 +5,7 @@ import importlib.util
 import unittest
 
 from realtime_video_sdk import Frame, PixelFormat
-from realtime_video_sdk.yolo_demo import (
+from apps.yolo_demo import (
     RollingFps,
     _draw_hud,
     _frame_to_bgr,

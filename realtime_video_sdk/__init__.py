@@ -15,12 +15,18 @@ from .frames import (
     frame_bytes,
     frame_stride,
 )
+from .isapi import (
+    IsapiSnapshotConfig,
+    IsapiSnapshotSource,
+    IsapiSourceStatistics,
+)
 from .process import FFmpegInfo, ProcessHandle, ProcessLauncher, probe_ffmpeg
 from .sdk import (
     InitializeResult,
     RealtimeVideoSDK,
     SDKOptions,
     initialize,
+    open_isapi_source,
     open_session,
     shutdown,
 )
@@ -38,6 +44,9 @@ __all__ = [
     "FrameReader",
     "FrameSlotStatistics",
     "InitializeResult",
+    "IsapiSnapshotConfig",
+    "IsapiSnapshotSource",
+    "IsapiSourceStatistics",
     "LatestFrameSlot",
     "PixelFormat",
     "ProcessHandle",
@@ -57,6 +66,7 @@ __all__ = [
     "frame_bytes",
     "frame_stride",
     "initialize",
+    "open_isapi_source",
     "open_session",
     "probe_ffmpeg",
     "shutdown",

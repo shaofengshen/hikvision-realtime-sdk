@@ -8,6 +8,7 @@ from typing import Callable
 
 from .config import CameraConfig
 from .errors import ErrorCode, SDKError
+from .isapi import IsapiSnapshotConfig, IsapiSnapshotSource
 from .process import FFmpegInfo, ProcessLauncher
 from .session import CameraSession
 from .version import SDK_VERSION
@@ -83,6 +84,7 @@ class RealtimeVideoSDK:
         self._session_launchers: dict[str, ProcessLauncher] = {}
         self._ffmpeg_info: FFmpegInfo | None = None
         self._sessions: dict[str, CameraSession] = {}
+        self._isapi_sources: dict[str, IsapiSnapshotSource] = {}
         self._session_ids = itertools.count(1)
         self._initialized = False
         self._atexit_registered = False
@@ -152,10 +154,35 @@ class RealtimeVideoSDK:
         with self._lock:
             return tuple(self._sessions.values())
 
+    def open_isapi_source(
+        self, source_config: IsapiSnapshotConfig
+    ) -> IsapiSnapshotSource:
+        """Open an ISAPI snapshot source without requiring FFmpeg initialization."""
+        if not isinstance(source_config, IsapiSnapshotConfig):
+            raise SDKError(
+                ErrorCode.CONFIG_INVALID,
+                "open_isapi_source expects IsapiSnapshotConfig",
+            )
+        with self._lock:
+            source_id = f"{source_config.device_id}-{next(self._session_ids)}"
+            source = IsapiSnapshotSource(
+                session_id=source_id,
+                config=source_config,
+                sdk=self,
+            )
+            self._isapi_sources[source_id] = source
+            return source
+
+    def isapi_sources(self) -> tuple[IsapiSnapshotSource, ...]:
+        with self._lock:
+            return tuple(self._isapi_sources.values())
+
     def shutdown(self) -> None:
         with self._lock:
             sessions = list(self._sessions.values())
+            isapi_sources = list(self._isapi_sources.values())
             self._sessions.clear()
+            self._isapi_sources.clear()
             registered = self._atexit_registered
             self._atexit_registered = False
             self._initialized = False
@@ -174,10 +201,20 @@ class RealtimeVideoSDK:
                 except Exception:
                     # Shutdown must attempt to close every remaining session.
                     continue
+            for source in isapi_sources:
+                try:
+                    source.close()
+                except Exception:
+                    # Shutdown must attempt to close every remaining source.
+                    continue
 
     def _detach_session(self, session: CameraSession) -> None:
         with self._lock:
             self._sessions.pop(session.session_id, None)
+
+    def _detach_isapi_source(self, source: IsapiSnapshotSource) -> None:
+        with self._lock:
+            self._isapi_sources.pop(source.session_id, None)
 
 
 _default_sdk = RealtimeVideoSDK()
@@ -189,6 +226,10 @@ def initialize(options: SDKOptions | None = None) -> InitializeResult:
 
 def open_session(camera_config: CameraConfig) -> CameraSession:
     return _default_sdk.open_session(camera_config)
+
+
+def open_isapi_source(source_config: IsapiSnapshotConfig) -> IsapiSnapshotSource:
+    return _default_sdk.open_isapi_source(source_config)
 
 
 def shutdown() -> None:

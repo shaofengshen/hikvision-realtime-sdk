@@ -15,9 +15,15 @@ snapshot = [
     "numpy>=1.24",
     "opencv-python>=4.8",
 ]
+isapi = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    "requests>=2.31",
+]
 demo = [
     "numpy>=1.24",
     "opencv-python>=4.8",
+    "requests>=2.31",
     "ultralytics>=8.3",
     "openvino>=2024.0",
     "imageio-ffmpeg>=0.6",
@@ -25,9 +31,11 @@ demo = [
 
 [project.scripts]
 realtime-video-sdk = "realtime_video_sdk.cli:main"
-yolo-realtime-demo = "realtime_video_sdk.yolo_demo:main"
-hikvision-yolo-live = "realtime_video_sdk.live_cli:main"
+yolo-realtime-demo = "apps.yolo_demo:main"
+hikvision-yolo-live = "apps.live_cli:main"
+hikvision-yolo-multi = "apps.multi_camera_yolo:main"
+hikvision-entrance-count = "apps.entrance_counter:main"
 
 [tool.setuptools.packages.find]
-include = ["realtime_video_sdk*"]
+include = ["realtime_video_sdk*", "apps*"]
 

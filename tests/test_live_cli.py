@@ -9,8 +9,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from realtime_video_sdk import live_cli
-from realtime_video_sdk.live_cli import (
+from apps import live_cli
+from apps.live_cli import (
     _build_run_args,
     _resolve_device,
     _resolve_ffmpeg,
@@ -39,9 +39,9 @@ class LiveCliParserTests(unittest.TestCase):
         self.assertIsNone(args.password)
         self.assertTrue(args.password_stdin)
 
-    @mock.patch("realtime_video_sdk.live_cli._resolve_ffmpeg", return_value="ffmpeg.exe")
-    @mock.patch("realtime_video_sdk.live_cli._resolve_device", return_value="xpu")
-    @mock.patch("realtime_video_sdk.live_cli._resolve_model", return_value="model-dir")
+    @mock.patch("apps.live_cli._resolve_ffmpeg", return_value="ffmpeg.exe")
+    @mock.patch("apps.live_cli._resolve_device", return_value="xpu")
+    @mock.patch("apps.live_cli._resolve_model", return_value="model-dir")
     def test_run_arguments_apply_resolved_defaults(
         self,
         _model: mock.Mock,
@@ -133,7 +133,7 @@ class DefaultResolutionTests(unittest.TestCase):
         with mock.patch.dict(os.environ, {"FFMPEG_BIN": "environment-ffmpeg"}):
             self.assertEqual(_resolve_ffmpeg(None), "environment-ffmpeg")
         with mock.patch.dict(os.environ, {}, clear=True), mock.patch(
-            "realtime_video_sdk.live_cli.shutil.which", return_value="path-ffmpeg"
+            "apps.live_cli.shutil.which", return_value="path-ffmpeg"
         ):
             self.assertEqual(_resolve_ffmpeg(None), "path-ffmpeg")
 

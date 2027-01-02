@@ -9,7 +9,7 @@ if not exist "%PYTHON_EXE%" (
 )
 
 pushd "%PROJECT_ROOT%" >nul
-"%PYTHON_EXE%" -m realtime_video_sdk.live_cli %*
+"%PYTHON_EXE%" -m apps.live_cli %*
 set "EXIT_CODE=%ERRORLEVEL%"
 popd >nul
 exit /b %EXIT_CODE%
