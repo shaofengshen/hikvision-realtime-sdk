@@ -27,6 +27,7 @@ demo = [
     "ultralytics>=8.3",
     "openvino>=2024.0",
     "imageio-ffmpeg>=0.6",
+    "openpyxl>=3.1",
 ]
 
 [project.scripts]
@@ -35,6 +36,7 @@ yolo-realtime-demo = "apps.yolo_demo:main"
 hikvision-yolo-live = "apps.live_cli:main"
 hikvision-yolo-multi = "apps.multi_camera_yolo:main"
 hikvision-entrance-count = "apps.entrance_counter:main"
+hikvision-camera-batch-yolo = "apps.camera_batch_yolo:main"
 
 [tool.setuptools.packages.find]
 include = ["realtime_video_sdk*", "apps*"]

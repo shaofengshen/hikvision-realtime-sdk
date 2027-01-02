@@ -1,0 +1,11 @@
+{
+  "cameras": [
+    {
+      "ip": "192.0.2.10",
+      "name": "示例摄像头",
+      "username": "该摄像头的用户名",
+      "password": "该摄像头的密码",
+      "enabled": true
+    }
+  ]
+}

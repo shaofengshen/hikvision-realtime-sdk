@@ -29,6 +29,9 @@ tests/                SDK 与应用的单元测试
 | `apps/live_cli.py` | `hikvision-yolo-live` | `demo` | 单路海康 RTSP 实时识别包装入口 |
 | `apps/multi_camera_yolo.py` | `hikvision-yolo-multi` | `demo` 或 `isapi` | 多路 ISAPI 抓帧 + 共享 YOLO 模型识别 |
 | `apps/entrance_counter.py` | `hikvision-entrance-count` | `demo` | 入口人员/车辆通行计数 |
+| `apps/camera_batch_yolo.py` | `hikvision-camera-batch-yolo` | `demo` | 读取独立设置文件、按需批量抓图并统计画面人数 |
+
+按需读取摄像头设置文件、批量抓图并运行 YOLO 的完整用法见 [docs/camera-batch-yolo.md](docs/camera-batch-yolo.md)。
 
 ## 工作流程
 

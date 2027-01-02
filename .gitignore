@@ -8,6 +8,7 @@ dist/
 work/
 .env
 .env.*
+/camera-settings.json
 *.pem
 *.key
 *.p12
@@ -16,4 +17,7 @@ work/
 # Local YOLO model files and OpenVINO exports
 /yolo11s.pt
 /yolo11s_openvino_model/
+/yolo26x.pt
+/yolo26x_openvino_model/
+/yolo26x_openvino_model_640/
 
